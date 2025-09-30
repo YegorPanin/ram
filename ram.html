@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Визуализация Оперативной Памяти (ОЗУ)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+
+        .memory-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 12px;
+            border: 2px solid #6b7280;
+            border-radius: 12px;
+            background-color: #e5e7eb;
+            padding: 16px;
+            min-height: 200px;
+            width: 100%;
+        }
+
+        .memory-cell {
+            width: 100px;
+            height: 100px;
+            background-color: #ffffff;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: background-color 0.3s, border-color 0.3s, transform 0.2s;
+            position: relative;
+        }
+
+        .memory-cell-address {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            font-size: 0.7rem;
+            font-family: 'Courier New', Courier, monospace;
+            color: #6b7280;
+            background-color: #f3f4f6;
+            padding: 1px 4px;
+            border-radius: 4px;
+        }
+        
+        .memory-cell-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #1f2937;
+            margin-top: 20px; /* Make space for address */
+        }
+        
+        .memory-cell-varname {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #4f46e5;
+            padding: 4px 0;
+            width: 100%;
+            text-align: center;
+            background-color: #e0e7ff;
+            border-bottom-left-radius: 8px;
+            border-bottom-right-radius: 8px;
+        }
+
+        /* Animation States */
+        .memory-cell.highlight-allocating {
+            background-color: #d1fae5; /* Light Green */
+            border: 2px solid #10b981; /* Green */
+            transform: scale(1.05);
+        }
+
+        .memory-cell.occupied {
+             background-color: #e0f2fe; /* Light Blue */
+             border-color: #3b82f6; /* Blue */
+        }
+
+        /* Buttons styling */
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background-color: #3b82f6; color: white;
+        }
+        .btn-primary:hover {
+            background-color: #2563eb; transform: translateY(-1px);
+        }
+        
+        .btn-secondary {
+            background-color: #10b981; color: white;
+        }
+        .btn-secondary:hover {
+            background-color: #059669; transform: translateY(-1px);
+        }
+
+        .btn-danger {
+            background-color: #ef4444; color: white;
+        }
+        .btn-danger:hover {
+            background-color: #dc2626; transform: translateY(-1px);
+        }
+
+        #code-editor {
+            position: relative;
+        }
+
+        #codeInput {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1rem;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            color: black;
+            line-height: 1.5;
+        }
+        
+        .line-highlight {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 24px; /* 1rem * 1.5 line-height */
+            background-color: rgba(250, 255, 0, 0.3);
+            z-index: -1;
+            transition: transform 0.2s ease-out;
+            border-radius: 4px;
+            display: none; /* Hidden by default */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex flex-col items-center p-5 min-h-screen">
+    <h1 class="text-4xl font-bold text-gray-800 mb-6">Визуализация Оперативной Памяти (ОЗУ) 🧠</h1>
+
+    <div class="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-2 gap-8">
+        
+        <div class="bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">Панель управления</h2>
+            
+            <div class="mb-4">
+                <label for="memorySize" class="text-lg text-gray-700">Размер памяти (ячеек):</label>
+                <input type="number" id="memorySize" value="16" min="4" max="64" class="p-2 border border-gray-300 rounded-md shadow-sm w-24 text-center ml-2">
+            </div>
+
+            <div class="mb-4">
+                <h3 class="text-lg font-semibold text-gray-700 mb-2">Код на C++ (упрощенный)</h3>
+                <div id="code-editor">
+                    <div id="lineHighlight" class="line-highlight"></div>
+                    <textarea id="codeInput" placeholder="Введите код здесь..."><?php
+// Код для примера будет вставлен сюда с помощью JS
+?></textarea>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-3">
+                <button id="executeBtn" class="btn btn-primary">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg>
+                    Выполнить
+                </button>
+                <button id="stepBtn" class="btn btn-secondary">
+                    Шаг →
+                </button>
+                <button id="resetBtn" class="btn btn-danger">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 110 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" /></svg>
+                    Сброс
+                </button>
+            </div>
+            
+            <div id="logPanel" class="mt-6 bg-gray-800 text-white font-mono text-sm p-4 rounded-lg h-48 overflow-y-auto">
+                <p class="text-gray-400">> Панель логов инициализирована...</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-2xl font-semibold text-gray-700 mb-4">Оперативная память (ОЗУ)</h2>
+            <div id="memoryContainer" class="memory-container">
+                </div>
+        </div>
+    </div>
+
+    <script>
+        const memoryContainer = document.getElementById('memoryContainer');
+        const memorySizeInput = document.getElementById('memorySize');
+        const codeInput = document.getElementById('codeInput');
+        const executeBtn = document.getElementById('executeBtn');
+        const stepBtn = document.getElementById('stepBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const logPanel = document.getElementById('logPanel');
+        const lineHighlight = document.getElementById('lineHighlight');
+
+        let linesOfCode = [];
+        let currentLineIndex = 0;
+        let variableMap = new Map(); // { varName: { address, type, element } }
+        let baseMemoryAddress = 0x00A0;
+        let executionInterval = null;
+
+        const exampleCode = `int a = 5;\nfloat pi = 3.14;\nbool isActive = true;\nchar initial = 'G';\nint b; // Объявление без инициализации\ndouble big_number = 123.456;`;
+
+        /**
+         * Пишет сообщение в панель логов
+         */
+        function logMessage(message, type = 'info') {
+            const p = document.createElement('p');
+            let prefix = '> ';
+            if (type === 'error') {
+                p.className = 'text-red-400';
+                prefix = '[ОШИБКА] ';
+            } else if (type === 'success') {
+                p.className = 'text-green-400';
+                prefix = '[УСПЕХ] ';
+            }
+            p.textContent = prefix + message;
+            logPanel.appendChild(p);
+            logPanel.scrollTop = logPanel.scrollHeight;
+        }
+
+        /**
+         * Генерирует ячейки памяти
+         */
+        function generateMemory() {
+            memoryContainer.innerHTML = '';
+            const size = parseInt(memorySizeInput.value);
+
+            for (let i = 0; i < size; i++) {
+                const address = (baseMemoryAddress + i * 4).toString(16).toUpperCase().padStart(4, '0');
+                const cell = document.createElement('div');
+                cell.classList.add('memory-cell');
+                cell.dataset.address = `0x${address}`;
+                cell.dataset.occupied = 'false';
+
+                cell.innerHTML = `
+                    <div class="memory-cell-address">0x${address}</div>
+                    <div class="memory-cell-value"></div>
+                    <div class="memory-cell-varname"></div>
+                `;
+                memoryContainer.appendChild(cell);
+            }
+        }
+
+        /**
+         * Сброс состояния симуляции
+         */
+        function resetSimulation() {
+            clearInterval(executionInterval);
+            executionInterval = null;
+            linesOfCode = codeInput.value.split('\n').filter(line => line.trim() !== '');
+            currentLineIndex = 0;
+            variableMap.clear();
+            generateMemory();
+            logPanel.innerHTML = '<p class="text-gray-400">> Память очищена. Симуляция сброшена.</p>';
+            stepBtn.disabled = false;
+            executeBtn.disabled = false;
+            updateLineHighlight();
+        }
+        
+        function updateLineHighlight() {
+            if (currentLineIndex < linesOfCode.length) {
+                lineHighlight.style.display = 'block';
+                const lineHeight = 24; // 1rem * 1.5 line-height in pixels
+                lineHighlight.style.transform = `translateY(${currentLineIndex * lineHeight}px)`;
+            } else {
+                lineHighlight.style.display = 'none';
+            }
+        }
+        
+        /**
+         * Выполняет один шаг кода
+         */
+        async function executeStep() {
+            if (currentLineIndex >= linesOfCode.length) {
+                logMessage('Выполнение кода завершено.', 'success');
+                stepBtn.disabled = true;
+                executeBtn.disabled = true;
+                return;
+            }
+
+            const line = linesOfCode[currentLineIndex].trim();
+            logMessage(`Выполняется строка ${currentLineIndex + 1}: "${line}"`);
+            
+            // Regex to parse: type varName = value;
+            const declarationRegex = /^\s*(int|float|double|char|bool)\s+([a-zA-Z_]\w*)\s*(?:=\s*(.*?))?;?\s*$/;
+            const match = line.match(declarationRegex);
+
+            if (!match) {
+                logMessage(`Синтаксическая ошибка или неподдерживаемая операция.`, 'error');
+                currentLineIndex++;
+                updateLineHighlight();
+                return;
+            }
+
+            const [, type, varName, value] = match;
+            
+            if (variableMap.has(varName)) {
+                logMessage(`Переменная "${varName}" уже была объявлена.`, 'error');
+                currentLineIndex++;
+                 updateLineHighlight();
+                return;
+            }
+
+            // 1. Find free cell
+            const freeCell = memoryContainer.querySelector('.memory-cell[data-occupied="false"]');
+            if (!freeCell) {
+                logMessage('Недостаточно памяти!', 'error');
+                stepBtn.disabled = true;
+                executeBtn.disabled = true;
+                return;
+            }
+            
+            stepBtn.disabled = true; // Disable buttons during animation
+            executeBtn.disabled = true;
+
+            // Animation Step 1: Highlight cell
+            logMessage(`Ищем свободную ячейку... Найдена ячейка по адресу ${freeCell.dataset.address}.`);
+            freeCell.classList.add('highlight-allocating');
+            await new Promise(resolve => setTimeout(resolve, 800));
+
+            // Animation Step 2: Assign name
+            logMessage(`Присваиваем имя "${varName}" ячейке.`);
+            freeCell.querySelector('.memory-cell-varname').textContent = varName;
+            freeCell.classList.add('occupied');
+            await new Promise(resolve => setTimeout(resolve, 800));
+            
+            // Animation Step 3: Assign value
+            if (value !== undefined) {
+                const finalValue = value.trim();
+                logMessage(`Записываем значение "${finalValue}" в ячейку.`);
+                freeCell.querySelector('.memory-cell-value').textContent = finalValue;
+            } else {
+                 logMessage(`Переменная "${varName}" объявлена без инициализации.`);
+                 freeCell.querySelector('.memory-cell-value').textContent = '?'; // Indicate uninitialized
+            }
+            
+            freeCell.classList.remove('highlight-allocating');
+            freeCell.dataset.occupied = 'true';
+            variableMap.set(varName, {
+                address: freeCell.dataset.address,
+                type: type,
+                element: freeCell
+            });
+
+            currentLineIndex++;
+            updateLineHighlight();
+            
+            if(executionInterval === null) { // Re-enable only if not in auto-run
+                stepBtn.disabled = false;
+                executeBtn.disabled = false;
+            }
+
+             if (currentLineIndex >= linesOfCode.length) {
+                logMessage('Выполнение кода завершено.', 'success');
+                stepBtn.disabled = true;
+                executeBtn.disabled = true;
+                clearInterval(executionInterval);
+                executionInterval = null;
+            }
+        }
+        
+        function startAutoExecution() {
+             if (executionInterval) return;
+             resetSimulation();
+             logMessage('Запуск автоматического выполнения...');
+             executeBtn.disabled = true;
+             stepBtn.disabled = true;
+             
+             executionInterval = setInterval(executeStep, 2000); // delay between steps
+        }
+
+        // --- Event Listeners ---
+        resetBtn.addEventListener('click', resetSimulation);
+        memorySizeInput.addEventListener('change', resetSimulation);
+        stepBtn.addEventListener('click', executeStep);
+        executeBtn.addEventListener('click', startAutoExecution);
+        
+        codeInput.addEventListener('input', () => {
+             // When user types, reset the execution state
+             clearInterval(executionInterval);
+             executionInterval = null;
+             linesOfCode = codeInput.value.split('\n').filter(line => line.trim() !== '');
+             currentLineIndex = 0;
+             stepBtn.disabled = false;
+             executeBtn.disabled = false;
+             updateLineHighlight();
+        });
+
+
+        // --- Initial Setup ---
+        window.onload = () => {
+            codeInput.value = exampleCode;
+            resetSimulation();
+        };
+    </script>
+</body>
+</html>
